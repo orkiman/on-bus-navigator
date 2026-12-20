@@ -247,6 +247,7 @@ class PilotActivity : Activity(), LocationListener {
             }
             else -> {
                 heading("איזה קו אתה נוסע בו?", "אפשרויות לפי ה־GPS, לא זיהוי ודאי. בדוק את מספר הקו ואת הכיוון לפני הבחירה.")
+                if (!more && viewCandidates.size > 5) body.add(button("כל הקווים האפשריים (${viewCandidates.size})") { more = true; draw() }, 10)
                 for (line in if (more) viewCandidates else viewCandidates.take(5)) {
                     body.add(card().apply {
                         add(text("קו ${line.number} · ${line.destination}", 17f, ink, true))
@@ -256,7 +257,6 @@ class PilotActivity : Activity(), LocationListener {
                         }, 6)
                     }, 8)
                 }
-                if (!more && viewCandidates.size > 5) body.add(button("כל הקווים האפשריים (${viewCandidates.size})") { more = true; draw() }, 10)
             }
         }
         if (started) body.add(button("סיום ניסוי GPS") {
