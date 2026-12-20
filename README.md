@@ -9,7 +9,7 @@ Android/Kotlin foundation for starting navigation while already riding a bus in 
 Requirements: JDK 17, Android SDK Platform 35, Android Build Tools 35.0.0 and Android SDK Platform-Tools. Point `ANDROID_HOME` or `local.properties` at the SDK, or open the project in Android Studio. The Gradle Wrapper downloads its pinned distribution on first use. Gradle also downloads the pinned plugins and test dependencies.
 
 ```sh
-./gradlew :core:test :app:assembleDebug
+bash ./gradlew :core:test :app:assembleDebug
 ```
 
 On Windows, use `gradlew.bat`. The Android build output is a scaffold APK, not a launchable app. See [SPEC.md](SPEC.md) for the rider flow and [the routing note](docs/routing.md) for the first real integration experiment. Review this stage before further work.
