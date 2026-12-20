@@ -97,7 +97,7 @@ class PilotActivity : Activity(), LocationListener {
     }
 
     private fun loadFeed(): Feed {
-        val j = GZIPInputStream(assets.open("kfar-saba.json.gz")).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        val j = GZIPInputStream(assets.open("kfar-saba.gtfs")).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
         val shapes = j.getJSONObject("shapes")
         val parsed = shapes.keys().asSequence().associateWith { key ->
             val points = shapes.getJSONArray(key)
