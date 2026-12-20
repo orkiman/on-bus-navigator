@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <application android:allowBackup="false" android:label="${pilotLabel}"
         android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".TransferReplayActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="false" android:label="בדרך · הדגמה" />
         <activity android:name=".PilotActivity" android:exported="true">
             <intent-filter>
