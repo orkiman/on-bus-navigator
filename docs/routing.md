@@ -1,0 +1,7 @@
+# Onward routing seam
+
+Decision: use OpenTripPlanner for onward search rather than implementing a transit router. Stage 1 only defines `OnwardRouter`; `SharonReplay.router` is its only implementation. No OTP process or provider is configured.
+
+Planned path: load the official Israeli static GTFS and a compatible pedestrian street graph into OTP. Obtain official SIRI-SM access separately. Translate matched SIRI-SM arrival predictions to GTFS-Realtime TripUpdates. Do not assume matching IDs: check operator and trip references, service date and time, direction and stop sequence against static GTFS. Reject ambiguous matches. Preserve observation time. Classify stale or missing predictions as schedule-only rather than live. Avoid adding the phone's transfer buffer to a stop prediction itself: the buffer belongs to the subsequent route query.
+
+First integration check: scope to one bus line and dated feed snapshot. Prove the converted update affects the correct scheduled trip and stop, then demonstrate that a controlled delay changes which future stop yields the earliest feasible arrival. Match service-day rollover, repeated stop IDs and both directions explicitly. Confirm that any leg marked as live has provenance and passes a freshness check. Compare replay predictions against manual observation before claiming that a transfer is catchable. Stride is a possible replay input, not a substitute for validating the official live feed.
