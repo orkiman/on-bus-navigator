@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- This scaffold collects no location and makes no network calls. -->
+    <application android:allowBackup="false" android:label="On Bus Navigator" />
+</manifest>
