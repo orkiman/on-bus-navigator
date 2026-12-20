@@ -18,10 +18,15 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -51,7 +56,11 @@ class PilotActivity : Activity(), LocationListener {
     private var active = false
     private var gone = false
     private var allowPrompt = true
-    private var more = false
+    private var chooser: Chooser? = null
+    private data class Chooser(val source: Match.Session, val search: EditText, val status: TextView,
+        val list: LinearLayout, val rows: MutableMap<Match.Line, Button> = linkedMapOf(),
+        var choices: List<Match.Choice> = emptyList(), var fresh: Boolean = false,
+        var moving: Boolean = false)
     private var lastRender: List<Any?>? = null
     private lateinit var scroll: ScrollView
     private lateinit var body: LinearLayout
@@ -77,7 +86,10 @@ class PilotActivity : Activity(), LocationListener {
                 v.setPadding(bars.left, bars.top + dp(14), bars.right, bars.bottom + dp(16)); w
             } else setPadding(0, dp(14), 0, dp(16))
         }
-        body = column().apply { setPadding(dp(20), 0, dp(20), 0) }
+        body = column().apply {
+            setPadding(dp(20), 0, dp(20), 0)
+            isFocusableInTouchMode = true
+        }
         scroll.addView(body)
         setContentView(scroll)
         if (Build.VERSION.SDK_INT >= 35) scroll.requestApplyInsets()
@@ -123,7 +135,7 @@ class PilotActivity : Activity(), LocationListener {
     override fun onStart() { super.onStart(); active = true; attachGps(); handler.post(tick) }
     override fun onStop() {
         active = false; handler.removeCallbacks(tick); detachGps()
-        session?.reset(); more = false; lastRender = null
+        session?.reset(); chooser = null; lastRender = null
         super.onStop()
     }
     override fun onDestroy() { gone = true; handler.removeCallbacks(tick); super.onDestroy() }
@@ -195,22 +207,124 @@ class PilotActivity : Activity(), LocationListener {
     private fun note(title: String, detail: String) {
         body.add(card(mint).apply { add(text(title, 20f, green, true)); add(text(detail, 15f, ink), 5) }, 14)
     }
+    private fun buildChooser(s: Match.Session): Chooser {
+        heading("באיזה קו אתה נוסע?", "בדוק את המספר ואת הכיוון לפי השלט באוטובוס.")
+        val search = EditText(this).apply {
+            id = View.generateViewId()
+            setSingleLine()
+            hint = "למשל 15"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            textDirection = View.TEXT_DIRECTION_LTR
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            textSize = 17f
+            setTextColor(ink)
+            setHintTextColor(subtle)
+            minHeight = dp(52)
+            setPadding(dp(14), 0, dp(14), 0)
+            background = box(white, 12)
+        }
+        body.add(text("חיפוש לפי מספר קו", 16f, ink, true).apply { labelFor = search.id }, 15)
+        body.add(search, 4)
+        val status = text("", 14f, subtle).apply { setLines(2) }
+        body.add(status, 7)
+        val list = column()
+        body.add(list)
+        return Chooser(s, search, status, list).also { ui ->
+            search.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = showMatchingRows(ui)
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+            body.requestFocus()
+        }
+    }
+
+    private fun updateChooser(ui: Chooser, choices: List<Match.Choice>, fresh: Boolean, moving: Boolean) {
+        if (ui.choices == choices && ui.fresh == fresh && ui.moving == moving) return
+        ui.choices = choices
+        ui.fresh = fresh
+        ui.moving = moving
+        // Stable line + destination + operator identity. New possibilities append; no
+        // detaching, reorder, scroll restoration, or replacing the focused input at GPS ticks.
+        for ((line, _) in choices) {
+            if (line in ui.rows) continue
+            val row = button("קו ${line.number} · ${line.destination}\n${line.operator}") {
+                if (chooser === ui && active && started && precise() && enabled() && feedInRange() &&
+                    ui.source.confirm(line, SystemClock.elapsedRealtime())) {
+                    getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(ui.search.windowToken, 0)
+                    draw(true)
+                } else draw()
+            }.apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                minHeight = dp(64)
+                setPadding(dp(14), dp(9), dp(14), dp(9))
+            }
+            ui.rows[line] = row
+            ui.list.add(row, 7)
+        }
+        showMatchingRows(ui)
+    }
+
+    private fun showMatchingRows(ui: Chooser) {
+        val number = ui.search.text.toString().trim().map { c ->
+            c.digitToIntOrNull()?.digitToChar() ?: c
+        }.joinToString("")
+        var shown = 0
+        var unavailable = false
+        var selectable = 0
+        val choices = ui.choices.associateBy { it.line }
+        for ((line, button) in ui.rows) {
+            val visible = line in choices && line.number.startsWith(number)
+            val available = choices[line]?.available == true
+            if (visible) {
+                shown++
+                if (available) selectable++ else unavailable = true
+            }
+            val visibility = if (visible) View.VISIBLE else View.GONE
+            if (button.visibility != visibility) button.visibility = visibility
+            if (button.isEnabled != available) {
+                button.isEnabled = available
+                button.alpha = if (available) 1f else 0.52f
+            }
+        }
+        val count = if (selectable == 1) "קו אחד זמין לבחירה" else "$selectable קווים זמינים לבחירה"
+        val detail = when {
+            !ui.fresh -> "ממתין ל־GPS מדויק. אי אפשר לבחור לפי מיקום ישן."
+            shown == 0 -> "לא נמצא קו שמתחיל במספר הזה."
+            selectable == 0 -> "הקווים האלה לא זמינים לבחירה כרגע. ממתין להתאמה במסלול."
+            !ui.moving -> "$count · לפי התנועה האחרונה"
+            unavailable -> "$count · קווים באפור לא תואמים כרגע"
+            else -> count
+        }
+        if (ui.status.text.toString() != detail) ui.status.text = detail
+    }
+
     private fun draw(resetScroll: Boolean = false) {
         if (gone) return
         attachGps()
         val s = session
+        val now = SystemClock.elapsedRealtime()
         val locationOn = enabled()
-        val fresh = s?.lastGood?.let { SystemClock.elapsedRealtime() - it <= 12_000L } == true
+        val preciseOn = precise()
+        val fresh = s?.isFresh(now) == true
         val dateOk = feedInRange()
         if (!dateOk) detachGps()
-        val viewCandidates = if (fresh) s?.candidates.orEmpty().map { it.line } else emptyList()
         val selected = s?.selected
-        val next = if (fresh) s?.next else Match.Next.Unsure
+        val next = s?.next(now)
         val moving = fresh && s?.moving == true
-        val key = listOf(feed?.snapshot, dateOk, dataError, started, precise(), locationOn, listening, fresh, more, viewCandidates, selected, next, moving)
+        val choices = if (selected == null) s?.choices(now).orEmpty() else emptyList()
+        val choosing = feed != null && !dataError && dateOk && started && preciseOn && locationOn &&
+            selected == null && choices.isNotEmpty()
+        val existingChooser = chooser
+        if (!resetScroll && choosing && existingChooser != null && existingChooser.source === s) {
+            updateChooser(existingChooser, choices, fresh, moving)
+            return
+        }
+        val key = listOf(feed?.snapshot, dateOk, dataError, started, preciseOn, locationOn, fresh, selected, next, moving, choosing)
         if (!resetScroll && lastRender == key) return
         lastRender = key
-        val previousY = if (resetScroll) 0 else scroll.scrollY
+        val previousY = if (resetScroll || choosing) 0 else scroll.scrollY
+        chooser = null
         body.removeAllViews()
         body.add(text("בדרך  /  ניסוי כפר סבא", 15f, green, true))
         when {
@@ -224,7 +338,7 @@ class PilotActivity : Activity(), LocationListener {
                     started = true; locationGrant(); draw(true)
                 }, 14)
             }
-            !precise() -> {
+            !preciseOn -> {
                 heading("צריך מיקום מדויק", "כדי להבדיל בין כיווני נסיעה ותחנות קרובות, בחר מיקום מדויק ורק בזמן השימוש באפליקציה.")
                 body.add(button("מתן הרשאת מיקום", true) { locationGrant() }, 14)
             }
@@ -239,28 +353,20 @@ class PilotActivity : Activity(), LocationListener {
                     Match.Next.AtEnd -> note("סוף מסלול", "לא נמצאה תחנה נוספת במסלול שנבחר.")
                     else -> note("התחנה עדיין לא ברורה", if (!fresh) "ממתין ל־GPS מדויק. התחנה הקודמת לא מוצגת." else "המסלולים האפשריים עדיין לא מסכימים על התחנה, או שהמיקום לא תואם לקו שבחרת.")
                 }
-                body.add(button("בחירת קו מחדש") { s.reset(); more = false; draw(true) }, 10)
+                body.add(button("בחירת קו מחדש") { s.reset(); draw(true) }, 10)
             }
-            viewCandidates.isEmpty() -> {
+            choosing && s != null -> {
+                val ui = buildChooser(s)
+                chooser = ui
+                updateChooser(ui, choices, fresh, moving)
+            }
+            else -> {
                 heading(if (moving) "לא נמצא קו מתאים" else "ממתין לתנועה", if (moving) "ייתכן שהקו אינו כלול בניסוי, או שהמיקום לא תואם למסלול. בדוק שוב בהמשך." else "אפשר לקרב את הטלפון לחלון. האפשרויות יופיעו אחרי כמה מדידות GPS מדויקות בתנועה.")
                 if (!fresh) note("ממתין ל־GPS מדויק", "אין עדיין מדידה טרייה ומדויקת מספיק.")
             }
-            else -> {
-                heading("איזה קו אתה נוסע בו?", "אפשרויות לפי ה־GPS, לא זיהוי ודאי. בדוק את מספר הקו ואת הכיוון לפני הבחירה.")
-                if (!more && viewCandidates.size > 5) body.add(button("כל הקווים האפשריים (${viewCandidates.size})") { more = true; draw() }, 10)
-                for (line in if (more) viewCandidates else viewCandidates.take(5)) {
-                    body.add(card().apply {
-                        add(text("קו ${line.number} · ${line.destination}", 17f, ink, true))
-                        add(text(line.operator, 14f, subtle), 2)
-                        add(button("בחירה בקו ${line.number}") {
-                            if (s?.confirm(line) == true) draw(true)
-                        }, 6)
-                    }, 8)
-                }
-            }
         }
         if (started) body.add(button("סיום ניסוי GPS") {
-            started = false; detachGps(); s?.reset(); more = false; draw(true)
+            started = false; detachGps(); s?.reset(); draw(true)
         }, 12)
         feed?.let { body.add(text("מקור: משרד התחבורה · GTFS סטטי מ־${it.snapshot}. אין זמני הגעה חיים ואין מידע על שיבושים.", 13f, subtle), 15) }
         body.add(button("החלפה: סימולציה נפרדת") {
