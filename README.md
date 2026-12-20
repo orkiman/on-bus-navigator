@@ -24,7 +24,7 @@ bash ./gradlew :core:test :app:assembleDebug
 Rebuild the bundled asset from the same source ZIP with Python 3.8+ (the government feed itself changes as new snapshots are published):
 
 ```sh
-python3 scripts/build_ks_gtfs.py israel-public-transportation.zip app/src/main/assets/kfar-saba.json.gz
+python3 scripts/build_ks_gtfs.py israel-public-transportation.zip app/src/main/assets/kfar-saba.gtfs
 ```
 
 The original [stage-one scope](SPEC.md) and synthetic demo remain in the project. Do not use this pilot as a substitute for live navigation.
