@@ -1,15 +1,24 @@
 # On Bus Navigator
 
-Android/Kotlin foundation for starting navigation while already riding a bus in Israel. The first product check is whether a rider can confirm their line and quickly get a trustworthy answer to "stay on or get off?" Starting from a bus stop is out of scope.
+Native Kotlin Android prototype for testing a ride that is already in progress. This is an offline Hebrew demo, not a live navigator. It uses a synthetic trip, location and destination. It requests no permissions and has no network integration.
 
-**Stage 1 only.** This is a source scaffold, not a usable navigation app. It includes an Android module with no launcher screen, testable Kotlin contracts, distance and bearing helpers, and a synthetic replay near the Sharon area. Replay timestamps and line IDs are invented; there are no live feeds, routing calls, API keys, location capture, accounts, or deployments.
+## Test on Android
 
-## Build locally
+Android 8.0 (API 26) or newer. Open the demo APK on the phone and tap Install. If Android asks for permission to install from the app you opened it in, allow it for that app, then resume installation. You can switch that permission back off after installation.
 
-Requirements: JDK 17, Android SDK Platform 35, Android Build Tools 35.0.0 and Android SDK Platform-Tools. Point `ANDROID_HOME` or `local.properties` at the SDK, or open the project in Android Studio. The Gradle Wrapper downloads its pinned distribution on first use. Gradle also downloads the pinned plugins and test dependencies.
+1. Open **בדרך · הדגמה**. The replay is already moving and shows two possible lines.
+2. Select **R1**. The app recommends stop A and an onward transfer.
+3. Tap **הוספת עיכוב של 5 דקות**. The app recomputes over the same fixture, misses the transfer at stop A, and recommends staying on to stop B and walking.
+4. Tap **ביטול העיכוב**. The recommendation returns to stop A.
+
+The R2 alternative intentionally has no timing fixture: selecting it shows that there is no recommendation. The animated route strip shows replay motion, not live trip position or a physical countdown. No destination editing, live routing, device GPS, or alighting detection is in this build.
+
+## Build from source
+
+Use JDK 17 and Android SDK Platform 35. From the project root:
 
 ```sh
 bash ./gradlew :core:test :app:assembleDebug
 ```
 
-On Windows, use `gradlew.bat`. The Android build output is a scaffold APK, not a launchable app. See [SPEC.md](SPEC.md) for the rider flow and [the routing note](docs/routing.md) for the first real integration experiment. Review this stage before further work.
+On Windows, use `gradlew.bat` instead of `bash ./gradlew`. The signed debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. [SPEC.md](SPEC.md) records the original stage-one scope and the later work still outside this demo.
