@@ -2,18 +2,27 @@ plugins {
     id("com.android.application")
     kotlin("android")
 }
+val transferPilot = providers.gradleProperty("pilotTransferReview").orNull == "true"
 val parallelPilot = providers.gradleProperty("pilotParallelInstall").orNull == "true"
 
 android {
     namespace = "dev.onbus.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = if (parallelPilot) "dev.onbus.app.pilot.chooser" else "dev.onbus.app.pilot"
-        manifestPlaceholders["pilotLabel"] = if (parallelPilot) "בדרך · בחירת קו" else "בדרך · ניסוי כפר סבא"
+        applicationId = when {
+            transferPilot -> "dev.onbus.app.pilot.transfer"
+            parallelPilot -> "dev.onbus.app.pilot.chooser"
+            else -> "dev.onbus.app.pilot"
+        }
+        manifestPlaceholders["pilotLabel"] = when {
+            transferPilot -> "בדרך · בדיקת החלפה"
+            parallelPilot -> "בדרך · בחירת קו"
+            else -> "בדרך · ניסוי כפר סבא"
+        }
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0-kfar-saba-chooser"
+        versionCode = 5
+        versionName = "0.5.0-kfar-saba-transfer-replay"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
