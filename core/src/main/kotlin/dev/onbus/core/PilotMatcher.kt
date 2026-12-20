@@ -193,9 +193,22 @@ object PilotMatcher {
             return true
         }
 
-        fun reset() {
+        /** Suspend tracking: keep only the rider's explicit choice, never location or progress. */
+        fun forgetTracking() {
             fixes.clear(); order.clear(); held.clear(); available = emptyList(); active = emptyList()
-            selected = null; lastGood = null
+            lastGood = null
+        }
+
+        /** Restore from Android task state only. The feed must still contain this exact choice. */
+        fun restoreSelection(line: Line) {
+            require(selected == null)
+            forgetTracking()
+            selected = line.takeIf { key -> patterns.any { it.line == key } }
+        }
+
+        fun reset() {
+            forgetTracking()
+            selected = null
         }
 
         private companion object {
