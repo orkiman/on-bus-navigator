@@ -53,6 +53,8 @@ class PilotActivity : Activity(), LocationListener {
     private var session: Match.Session? = null
     private var started = false
     private var listening = false
+    private var trackingSince = 0L
+    private var restoringLine: Match.Line? = null
     private var active = false
     private var gone = false
     private var allowPrompt = true
@@ -94,6 +96,8 @@ class PilotActivity : Activity(), LocationListener {
         setContentView(scroll)
         if (Build.VERSION.SDK_INT >= 35) scroll.requestApplyInsets()
         started = savedInstanceState?.getBoolean("started") == true
+        restoringLine = if (started) savedInstanceState?.getStringArray("selectedLine")
+            ?.takeIf { it.size == 3 }?.let { Match.Line(it[0], it[1], it[2]) } else null
         draw()
         thread(name = "pilot-static-data") {
             val loaded = runCatching { loadFeed() }.getOrNull()
@@ -101,7 +105,10 @@ class PilotActivity : Activity(), LocationListener {
                 if (!gone) {
                     feed = loaded
                     dataError = loaded == null
-                    session = loaded?.let { Match.Session(it.patterns) }
+                    session = loaded?.let { Match.Session(it.patterns).apply {
+                        if (feedInRange()) restoringLine?.let(::restoreSelection)
+                    } }
+                    restoringLine = null
                     attachGps(); draw()
                 }
             }
@@ -135,11 +142,15 @@ class PilotActivity : Activity(), LocationListener {
     override fun onStart() { super.onStart(); active = true; attachGps(); handler.post(tick) }
     override fun onStop() {
         active = false; handler.removeCallbacks(tick); detachGps()
-        session?.reset(); chooser = null; lastRender = null
+        session?.forgetTracking(); chooser = null; lastRender = null
         super.onStop()
     }
     override fun onDestroy() { gone = true; handler.removeCallbacks(tick); super.onDestroy() }
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putBoolean("started", started) }
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putBoolean("started", started)
+        if (started) (session?.selected ?: restoringLine)?.let { out.putStringArray("selectedLine", arrayOf(it.number, it.destination, it.operator)) }
+    }
 
     private fun precise() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     private fun approximate() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -151,6 +162,7 @@ class PilotActivity : Activity(), LocationListener {
     private fun enabled() = runCatching { gps.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
     private fun attachGps() {
         if (listening || !active || !started || !precise() || !enabled() || !feedInRange()) return
+        trackingSince = SystemClock.elapsedRealtime()
         listening = runCatching {
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, mainLooper)
         }.isSuccess
@@ -175,14 +187,17 @@ class PilotActivity : Activity(), LocationListener {
     override fun onLocationChanged(location: Location) {
         if (!listening || !active || !started || !precise() || !location.hasAccuracy()) return
         val time = location.elapsedRealtimeNanos / 1_000_000
-        if (SystemClock.elapsedRealtime() - time !in 0L..5000L) return
+        // A provider can deliver a cached location immediately after re-registering.
+        if (time < trackingSince || SystemClock.elapsedRealtime() - time !in 0L..5000L) return
         session?.fix(Match.Fix(Match.Point(location.latitude, location.longitude), time, location.accuracy.toDouble()))
         draw()
     }
     @Deprecated("Android 10 and later do not call this callback")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
     override fun onProviderEnabled(provider: String) { attachGps(); draw() }
-    override fun onProviderDisabled(provider: String) { session?.reset(); draw() }
+    override fun onProviderDisabled(provider: String) {
+        if (provider == LocationManager.GPS_PROVIDER) { detachGps(); session?.forgetTracking(); draw() }
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
     private fun box(color: Int, radius: Int = 18) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
@@ -308,7 +323,7 @@ class PilotActivity : Activity(), LocationListener {
         val preciseOn = precise()
         val fresh = s?.isFresh(now) == true
         val dateOk = feedInRange()
-        if (!dateOk) detachGps()
+        if (!dateOk || !preciseOn || !locationOn) { detachGps(); s?.forgetTracking() }
         val selected = s?.selected
         val next = s?.next(now)
         val moving = fresh && s?.moving == true
@@ -369,8 +384,8 @@ class PilotActivity : Activity(), LocationListener {
             started = false; detachGps(); s?.reset(); draw(true)
         }, 12)
         feed?.let { body.add(text("מקור: משרד התחבורה · GTFS סטטי מ־${it.snapshot}. אין זמני הגעה חיים ואין מידע על שיבושים.", 13f, subtle), 15) }
-        body.add(button("החלפה: סימולציה נפרדת") {
-            detachGps(); started = false; s?.reset(); startActivity(Intent(this, MainActivity::class.java))
+        body.add(button("החלפה: סימולציה לפי לו״ז") {
+            startActivity(Intent(this, TransferReplayActivity::class.java))
         }, 10)
         scroll.post { scroll.scrollTo(0, previousY) }
     }
