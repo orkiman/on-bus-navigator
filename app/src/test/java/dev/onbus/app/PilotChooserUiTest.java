@@ -1,10 +1,12 @@
 package dev.onbus.app;
 
 import android.Manifest;
+import android.content.ComponentName;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.location.Location;
 import android.location.LocationManager;
+import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -86,9 +88,12 @@ public class PilotChooserUiTest {
     }
     private static void sample(PilotActivity a, double lat, double lon, long dt) {
         advance(dt);
+        sampleAt(a,lat,lon,SystemClock.elapsedRealtimeNanos());
+    }
+    private static void sampleAt(PilotActivity a, double lat, double lon, long nanos) {
         Location p = new Location(LocationManager.GPS_PROVIDER);
         p.setLatitude(lat); p.setLongitude(lon); p.setAccuracy(6f);
-        p.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos()); p.setTime(System.currentTimeMillis());
+        p.setElapsedRealtimeNanos(nanos); p.setTime(System.currentTimeMillis());
         a.onLocationChanged(p); idle();
     }
     private static void touch(View root, int action, long down, float x, float y) {
@@ -165,6 +170,89 @@ public class PilotChooserUiTest {
             assertNotNull(text(root,"התחנה עדיין לא ברורה"));
             assertNull(text(root,"מספר תחנה 37028"));
             render(root,"4-stale-stop-withheld");
+        }
+    }
+
+    private static void waitForFeed(View root, String word) throws Exception {
+        for (int i=0; i<150 && text(root,word)==null; ++i) { Thread.sleep(20); idle(); }
+        assertNotNull(word,text(root,word));
+    }
+
+    @Test public void foregroundReturnKeepsLineNotOldProgressAndSavedTaskRestoresOnlyChoice() throws Exception {
+        SystemClock.setCurrentTimeMillis(Instant.parse("2026-12-20T12:00:00Z").toEpochMilli());
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION);
+        Bundle state = new Bundle();
+        try (var controller = Robolectric.buildActivity(PilotActivity.class).setup()) {
+            PilotActivity a = controller.get();
+            View root = a.findViewById(android.R.id.content);
+            shadowOf(a.getSystemService(LocationManager.class)).setProviderEnabled(LocationManager.GPS_PROVIDER,true);
+            waitForFeed(root,"התחלת ניסוי GPS");
+            text(root,"התחלת ניסוי GPS").performClick(); idle();
+            for (double[] p : APPROACH) sample(a,p[0],p[1],1900);
+            text(root,LINE_15).performClick(); idle();
+            assertNotNull(text(root,"מספר תחנה 37030"));
+            long old = SystemClock.elapsedRealtimeNanos();
+            controller.pause().stop();
+            advance(1200);
+            controller.restart().start().resume().visible(); idle();
+            assertNotNull(text(root,"קו 15"));
+            assertNotNull(text(root,"התחנה עדיין לא ברורה"));
+            assertNull(text(root,"מספר תחנה 37030"));
+            render(root,"5-return-from-app-switch");
+            sampleAt(a,APPROACH[6][0],APPROACH[6][1],old);
+            assertNull(text(root,"מספר תחנה 37030"));
+            for (double[] p : AFTER) sample(a,p[0],p[1],1900);
+            assertNotNull(text(root,"מספר תחנה 37028"));
+            render(root,"6-reacquired-after-app-switch");
+            controller.saveInstanceState(state);
+        }
+        assertArrayEquals(new String[] {"15", "רעננה · א\"ת קריית אתגרים", "מטרופולין"}, state.getStringArray("selectedLine"));
+        try (var controller = Robolectric.buildActivity(PilotActivity.class).setup(state)) {
+            var a = controller.get();
+            View root = a.findViewById(android.R.id.content);
+            shadowOf(a.getSystemService(LocationManager.class)).setProviderEnabled(LocationManager.GPS_PROVIDER,true);
+            waitForFeed(root,"התחנה עדיין לא ברורה");
+            assertNotNull(text(root,"קו 15"));
+            assertNull(text(root,"מספר תחנה 37028"));
+            text(root,"בחירת קו מחדש").performClick(); idle();
+            assertNotNull(text(root,"ממתין לתנועה"));
+            assertNull(text(root,"קו 15"));
+            text(root,"סיום ניסוי GPS").performClick(); idle();
+            assertNotNull(text(root,"התחלת ניסוי GPS"));
+            Bundle ended = new Bundle(); controller.saveInstanceState(ended);
+            assertFalse(ended.getBoolean("started")); assertNull(ended.getStringArray("selectedLine"));
+        }
+    }
+
+    @Test public void datedTimetableRendersAndTooTightOrMissedItineraryCannotBoard() throws Exception {
+        try (var pilot = Robolectric.buildActivity(PilotActivity.class).setup()) {
+            View root = pilot.get().findViewById(android.R.id.content);
+            text(root,"החלפה: סימולציה לפי לו״ז").performClick();
+            assertEquals(new ComponentName(pilot.get(),TransferReplayActivity.class),
+                shadowOf(pilot.get()).getNextStartedActivity().getComponent());
+        }
+        try (var controller = Robolectric.buildActivity(TransferReplayActivity.class).setup()) {
+            View root = controller.get().findViewById(android.R.id.content);
+            assertNotNull(text(root,"לא זמן אמת"));
+            assertNotNull(text(root,"20:04:59")); assertNotNull(text(root,"20:17:43"));
+            assertNotNull(text(root,"12 דקות ו־44 שניות"));
+            render(root,"7-timetable-replay");
+            text(root,"התחלת הדמיה בקו 15").performClick();
+            assertNotNull(text(root,"עלייה מדומה לקו 29"));
+            text(root,"הדמיית איחור של 10 דקות").performClick();
+            assertNotNull(text(root,"2 דקות ו־44 שניות"));
+            assertNull(text(root,"עלייה מדומה לקו 29"));
+            render(root,"8-too-tight-timetable-replay");
+            text(root,"הדמיית איחור של 15 דקות").performClick();
+            assertNotNull(text(root,"מועד היציאה המתוכנן של קו 29 כבר עבר"));
+            assertNull(text(root,"עלייה מדומה לקו 29"));
+            text(root,"חזרה לזמן לפי הלו״ז").performClick();
+            text(root,"עלייה מדומה לקו 29").performClick();
+            assertNotNull(text(root,"השונית/יורדי ים"));
+            assertNotNull(text(root,"21:03:59"));
+            text(root,"חזרה למסך הניסוי").performClick();
+            assertTrue(controller.get().isFinishing());
         }
     }
 }
