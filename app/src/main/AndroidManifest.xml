@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- This scaffold collects no location and makes no network calls. -->
-    <application android:allowBackup="false" android:label="On Bus Navigator" />
+    <!-- Offline demo. No location, internet or other permissions. -->
+    <application android:allowBackup="false" android:label="בדרך · הדגמה"
+        android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>
