@@ -1,0 +1,57 @@
+{
+  "serviceDate": "2026-12-23",
+  "snapshot": "2026-12-20",
+  "sourceUrl": "https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip",
+  "zipSha256": "ce2322021e30fdc33fa4743d77169e9f8d3b54b1f1d49430add1433a60674dd0",
+  "allowanceSeconds": 180,
+  "inbound": {
+    "tripId": "585113735_211226",
+    "routeId": "16812",
+    "directionId": "0",
+    "shapeId": "141895",
+    "serviceId": "22834",
+    "line": "15",
+    "headsign": "רעננה · א\"ת קריית אתגרים",
+    "origin": {
+      "stopId": "858",
+      "code": "39822",
+      "name": "תחנה מרכזית כפ''ס/ויצמן",
+      "sequence": 17,
+      "arrival": 72119,
+      "departure": 72119
+    },
+    "destination": {
+      "stopId": "24400",
+      "code": "37030",
+      "name": "קניון ערים/וייצמן",
+      "sequence": 20,
+      "arrival": 72299,
+      "departure": 72299
+    }
+  },
+  "outbound": {
+    "tripId": "2911428_211226",
+    "routeId": "7924",
+    "directionId": "0",
+    "shapeId": "163183",
+    "serviceId": "22639",
+    "line": "29",
+    "headsign": "הרצליה · קניון ארנה",
+    "origin": {
+      "stopId": "24400",
+      "code": "37030",
+      "name": "קניון ערים/וייצמן",
+      "sequence": 18,
+      "arrival": 73063,
+      "departure": 73063
+    },
+    "destination": {
+      "stopId": "14365",
+      "code": "27104",
+      "name": "השונית/יורדי ים",
+      "sequence": 60,
+      "arrival": 75839,
+      "departure": 75839
+    }
+  }
+}

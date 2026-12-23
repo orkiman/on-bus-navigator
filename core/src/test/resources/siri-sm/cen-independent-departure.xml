@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-authored fixture. Synthetic journey refs, clocks and times. Not a provider response. -->
+<Siri xmlns="http://www.siri.org.uk/siri">
+  <ServiceDelivery>
+    <ResponseTimestamp>2026-12-23T20:04:30+02:00</ResponseTimestamp>
+    <ProducerRef>offline-fixture</ProducerRef>
+    <StopMonitoringDelivery version="2.0">
+      <ResponseTimestamp>2026-12-23T20:04:28+02:00</ResponseTimestamp>
+      <Status>true</Status>
+      <ValidUntil>2026-12-23T20:06:00+02:00</ValidUntil>
+      <MonitoredStopVisit>
+        <RecordedAtTime>2026-12-23T18:04:17Z</RecordedAtTime>
+        <MonitoringRef>37030</MonitoringRef>
+        <MonitoredVehicleJourney>
+          <LineRef>16812</LineRef>
+          <DirectionRef>1</DirectionRef>
+          <FramedVehicleJourneyRef>
+            <DataFrameRef>2026-12-23</DataFrameRef>
+            <DatedVehicleJourneyRef>90000001</DatedVehicleJourneyRef>
+          </FramedVehicleJourneyRef>
+          <OperatorRef>999</OperatorRef>
+          <MonitoredCall>
+            <StopPointRef>37030</StopPointRef>
+            <Order>20</Order>
+            <ExpectedArrivalTime>2026-12-23T20:05:24+02:00</ExpectedArrivalTime>
+          </MonitoredCall>
+        </MonitoredVehicleJourney>
+      </MonitoredStopVisit>
+      <MonitoredStopVisit>
+        <RecordedAtTime>2026-12-23T18:04:17Z</RecordedAtTime>
+        <MonitoringRef>37030</MonitoringRef>
+        <MonitoredVehicleJourney>
+          <LineRef>7924</LineRef>
+          <DirectionRef>1</DirectionRef>
+          <FramedVehicleJourneyRef>
+            <DataFrameRef>2026-12-23</DataFrameRef>
+            <DatedVehicleJourneyRef>90000002</DatedVehicleJourneyRef>
+          </FramedVehicleJourneyRef>
+          <OperatorRef>999</OperatorRef>
+          <MonitoredCall>
+            <StopPointRef>37030</StopPointRef>
+            <Order>18</Order>
+            <ExpectedArrivalTime>2026-12-23T20:17:05+02:00</ExpectedArrivalTime>
+            <ExpectedDepartureTime>2026-12-23T20:17:33+02:00</ExpectedDepartureTime>
+          </MonitoredCall>
+        </MonitoredVehicleJourney>
+      </MonitoredStopVisit>
+    </StopMonitoringDelivery>
+  </ServiceDelivery>
+</Siri>

@@ -5,5 +5,5 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "on-bus-navigator"
-include(":app", ":core")
+rootProject.name = "onbus-recovered-offline-preflight"
+include(":core", ":app")
