@@ -37,11 +37,11 @@ object TimetableReplay {
             })
         }
         fun clock(seconds: Int): String {
-            // GTFS uses local service-day time with >24:00 after midnight. This
-            // replay date is not a DST transition. Keep an explicit day offset.
-            val instant = date.atStartOfDay(ZoneId.of("Asia/Jerusalem")).plusSeconds(seconds.toLong())
-            val time = instant.format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-            val day = instant.toLocalDate().toEpochDay() - date.toEpochDay()
+            // GTFS uses local service-day wall-clock seconds (>24:00 after midnight).
+            val zone = ZoneId.of("Asia/Jerusalem")
+            val localDateTime = date.atStartOfDay(zone).toLocalDateTime().plusSeconds(seconds.toLong())
+            val time = localDateTime.format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+            val day = localDateTime.toLocalDate().toEpochDay() - date.toEpochDay()
             return if (day == 0L) time else "$time (+$day)"
         }
     }

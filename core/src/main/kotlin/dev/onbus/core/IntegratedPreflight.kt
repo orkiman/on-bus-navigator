@@ -43,7 +43,9 @@ class IntegratedPreflight(val plan: Plan) {
         if (screen.phase != Phase.TIMETABLE_ONLY) return screen
         fun SiriBinding.matches(call: Ride.Call) = serviceDay == call.trip.serviceDay &&
             gtfsTripId == call.trip.gtfsTripId && sourceCall.stopCode == call.stopCode &&
-            sourceCall.order == call.sequence && sourceCall.journey.line == call.trip.variant.routeRef
+            sourceCall.order == call.sequence &&
+            // In Israel's MoT SIRI-SM feed, LineRef carries the GTFS route_id (e.g. 16812), not the published line number ("15").
+            sourceCall.journey.line == call.trip.variant.routeRef
         if (!arrival.matches(alight) || !departure.matches(board) || arrival.sourceCall.journey == departure.sourceCall.journey)
             return screen.copy(siri = SiriInspection())
         val inspection = when (report) {

@@ -21,8 +21,9 @@ object SiriSmOffline {
     private const val NS = "http://www.siri.org.uk/siri"
     private const val MAX_BYTES = 128 * 1024
     private const val MAX_VISITS = 256
-    private val maxAge = Duration.ofSeconds(120) // Exercise policy, not a provider SLA.
+    private val maxAge = Duration.ofSeconds(120) // Local policy, not a provider SLA.
     private val maxLead = Duration.ofMinutes(45)
+    private val maxFutureSkew = Duration.ofSeconds(5)
 
     enum class Profile(val version: String, val hasDocumentedDeparture: Boolean) {
         MOT_NORMAL_XML("2.8", false),
@@ -112,13 +113,16 @@ object SiriSmOffline {
         val envelope = delivery.serviceResponseAt ?: return held(State.MISSING_SOURCE_CLOCK)
         val response = delivery.stopResponseAt ?: return held(State.MISSING_SOURCE_CLOCK)
         val recorded = visit.vehicleRecordedAt ?: return held(State.MISSING_SOURCE_CLOCK)
-        if (listOf(envelope, response, recorded).any { it.isAfter(now) || Duration.between(it, now) >= maxAge } ||
+        val latestAllowed = now.plus(maxFutureSkew)
+        if (listOf(envelope, response, recorded).any { it.isAfter(latestAllowed) || Duration.between(it, now) >= maxAge } ||
             recorded.isAfter(response) || response.isAfter(envelope) ||
             listOfNotNull(delivery.validUntil, visit.validUntil).any { !now.isBefore(it) })
             return held(State.STALE_FUTURE_OR_EXPIRED)
-        if (event == Event.ARRIVAL && delivery.profile == Profile.MOT_NORMAL_XML && timing.aimed != null)
-            return held(State.PLANNED_ONLY) // ICD 10.6: vehicle not started, ExpectedArrivalTime can echo the plan.
         val expected = timing.expected ?: return held(if (timing.aimed == null) State.NO_USABLE_EXPECTATION else State.PLANNED_ONLY)
+        // ICD 10.6: before a trip begins, ExpectedArrivalTime can simply echo AimedArrivalTime.
+        // Only treat it as planned-only when they match; do not discard live predictions that differ from schedule.
+        if (event == Event.ARRIVAL && delivery.profile == Profile.MOT_NORMAL_XML && timing.aimed != null && expected == timing.aimed)
+            return held(State.PLANNED_ONLY)
         if (timing.status != null && timing.status !in setOf("onTime", "early", "delayed")) return held(State.NO_USABLE_EXPECTATION)
         if (expected.isBefore(now) || Duration.between(now, expected) > maxLead) return held(State.STALE_FUTURE_OR_EXPIRED)
         return Reading(State.OBSERVED_IN_XML, expected, recorded) // Offline observation only, not a validated forecast.

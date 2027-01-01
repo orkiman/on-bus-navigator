@@ -111,9 +111,5 @@ object ExactRide {
         return Checked.Ok(Candidate(v.token,trip,c,minOf(f.producedAt,rider.measuredAt,vp.measuredAt).plusSeconds(freshSeconds),vp))
     }
     private fun fresh(at:Instant,now:Instant)=!at.isAfter(now) && Duration.between(at,now)<Duration.ofSeconds(freshSeconds)
-    private fun meters(a:Geo,b:Geo):Double {
-        val dLat=(b.lat-a.lat)*PI/180;val dLon=(b.lon-a.lon)*PI/180
-        val x=sin(dLat/2).pow(2)+cos(a.lat*PI/180)*cos(b.lat*PI/180)*sin(dLon/2).pow(2)
-        return 12_742_000*asin(sqrt(x.coerceIn(0.0,1.0)))
-    }
+    private fun meters(a:Geo,b:Geo):Double = distanceMeters(GeoPoint(a.lat,a.lon),GeoPoint(b.lat,b.lon))
 }
