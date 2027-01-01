@@ -4,10 +4,9 @@ import kotlin.math.*
 
 /** Offline geometry matching. Coordinates and recent fixes are memory-only. */
 object PilotMatcher {
-    private const val X = 94_180.0
-    private const val Y = 111_320.0
+    private const val METERS_PER_DEGREE_LAT = 111_320.0
     data class Point(val lat: Double, val lon: Double) {
-        fun distance(other: Point) = hypot((lon - other.lon) * X, (lat - other.lat) * Y)
+        fun distance(other: Point) = distanceMeters(GeoPoint(lat, lon), GeoPoint(other.lat, other.lon))
     }
     data class Fix(val point: Point, val millis: Long, val accuracy: Double)
     data class Stop(val code: String, val name: String, val metres: Int)
@@ -15,6 +14,7 @@ object PilotMatcher {
     data class Pattern(val line: Line, val shape: Shape, val stops: List<Stop>)
     data class Match(val pattern: Pattern, val score: Double, val progress: Double)
     data class Candidate(val line: Line, val score: Double)
+    data class LineSuggestion(val line: Line, val suggestedByLocation: Boolean, val score: Double? = null)
     sealed interface Next {
         data class StopAhead(val stop: Stop) : Next
         data object Unsure : Next
@@ -24,6 +24,8 @@ object PilotMatcher {
     class Shape(points: List<Point>) {
         internal data class Projection(val distance: Double, val progress: Double)
         private data class Edge(val a: Point, val dx: Double, val dy: Double, val len: Double, val start: Double)
+        private val refLat = points.map { it.lat }.average()
+        private val lonScale = METERS_PER_DEGREE_LAT * cos(Math.toRadians(refLat)).coerceAtLeast(1e-6)
         private val edges: List<Edge>
         private val minLat = points.minOf { it.lat } - 0.002
         private val maxLat = points.maxOf { it.lat } + 0.002
@@ -32,8 +34,8 @@ object PilotMatcher {
         init {
             var start = 0.0
             edges = points.zipWithNext().mapNotNull { (a, b) ->
-                val dx = (b.lon - a.lon) * X
-                val dy = (b.lat - a.lat) * Y
+                val dx = (b.lon - a.lon) * lonScale
+                val dy = (b.lat - a.lat) * METERS_PER_DEGREE_LAT
                 val len = hypot(dx, dy)
                 if (len < 0.01) null else Edge(a, dx, dy, len, start).also { start += len }
             }
@@ -44,8 +46,8 @@ object PilotMatcher {
             var result: Projection? = null
             for (e in edges) {
                 if (e.start + e.len < minProgress || e.start > maxProgress) continue
-                val x = (p.lon - e.a.lon) * X
-                val y = (p.lat - e.a.lat) * Y
+                val x = (p.lon - e.a.lon) * lonScale
+                val y = (p.lat - e.a.lat) * METERS_PER_DEGREE_LAT
                 if (x !in min(0.0, e.dx) - radius..max(0.0, e.dx) + radius ||
                     y !in min(0.0, e.dy) - radius..max(0.0, e.dy) + radius) continue
                 val lo = max(0.0, (minProgress - e.start) / e.len)
@@ -95,6 +97,20 @@ object PilotMatcher {
 
     fun candidates(matches: List<Match>): List<Candidate> = matches.distinctBy { it.pattern.line }
         .map { Candidate(it.pattern.line, it.score) }
+
+    /**
+     * Manual-first UX helper: always returns every unique line in [allLines],
+     * floating GPS-matched lines to the top without blocking manual choice when GPS is weak or stationary.
+     */
+    fun suggestLines(patterns: List<Pattern>, allLines: List<Line>, fixes: List<Fix>): List<LineSuggestion> {
+        val ranked = candidates(rank(patterns, fixes))
+        val suggestedScores = ranked.associate { it.line to it.score }
+        val suggested = ranked.map { LineSuggestion(it.line, suggestedByLocation = true, score = it.score) }
+        val remaining = allLines.distinct().filter { it !in suggestedScores }
+            .sortedWith(compareBy({ it.number.toIntOrNull() ?: Int.MAX_VALUE }, { it.number }, { it.destination }))
+            .map { LineSuggestion(it, suggestedByLocation = false, score = null) }
+        return suggested + remaining
+    }
 
     private fun findNext(matches: List<Match>): Next {
         val best = matches.firstOrNull() ?: return Next.Unsure

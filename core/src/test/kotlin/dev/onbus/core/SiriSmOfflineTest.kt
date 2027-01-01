@@ -76,6 +76,27 @@ class SiriSmOfflineTest {
         assertEquals(parse(xml).visits.first().arrival.aimed, parse(xml).visits.first().arrival.expected)
     }
 
+    @Test fun ministryLiveArrivalDifferingFromAimedIsAccepted() {
+        val xml = fixture().replaceFirst("<ExpectedArrivalTime>",
+            "<AimedArrivalTime>2026-12-23T20:04:59+02:00</AimedArrivalTime><ExpectedArrivalTime>")
+        val result = arriving(xml)
+        assertEquals(OBSERVED_IN_XML, result.state)
+        assertEquals(Instant.parse("2026-12-23T18:05:24Z"), result.expected)
+    }
+
+    @Test fun minorClockSkewIsToleratedButLargeFutureJumpIsRejected() {
+        val slightlyAhead = fixture()
+            .replace("2026-12-23T20:04:30+02:00", "2026-12-23T20:05:01+02:00")
+            .replace("2026-12-23T20:04:28+02:00", "2026-12-23T20:05:00+02:00")
+            .replace("18:04:17Z", "18:05:00Z")
+        assertEquals(OBSERVED_IN_XML, arriving(slightlyAhead).state)
+        val tooFarAhead = fixture()
+            .replace("2026-12-23T20:04:30+02:00", "2026-12-23T20:05:10+02:00")
+            .replace("2026-12-23T20:04:28+02:00", "2026-12-23T20:05:09+02:00")
+            .replace("18:04:17Z", "18:05:08Z")
+        assertEquals(STALE_FUTURE_OR_EXPIRED, arriving(tooFarAhead).state)
+    }
+
     @Test fun noResponseTimeSubstitutionForMissingVehicleClock() {
         for (xml in listOf(fixture().replace(Regex("<RecordedAtTime>[^<]*</RecordedAtTime>"), ""),
             fixture().replaceFirst(Regex("<ResponseTimestamp>[^<]*</ResponseTimestamp>"), ""))) {

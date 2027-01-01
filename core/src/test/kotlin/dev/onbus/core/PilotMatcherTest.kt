@@ -122,4 +122,27 @@ class PilotMatcherTest {
         assertFalse(s.choices(31000).last().available)
         assertFalse(s.confirm(later, 31000))
     }
+
+    @Test fun suggestLinesFloatsGpsMatchesFirstAndKeepsAllLinesSelectableWhenStationary() {
+        val line15 = M.Line("15", "Raanana", "Metropoline")
+        val line29 = M.Line("29", "Herzliya", "Metropoline")
+        val line567 = M.Line("567", "Tel Aviv", "Metropoline")
+        val all = listOf(line567, line15, line29)
+        val patterns = listOf(
+            M.Pattern(line29, shape, main.stops),
+            M.Pattern(line15, reverse, main.stops),
+        )
+        // Stationary/empty GPS: no suggestions flagged, all lines still available in numeric order.
+        val manualOnly = M.suggestLines(patterns, all, emptyList())
+        assertEquals(listOf(line15, line29, line567), manualOnly.map { it.line })
+        assertTrue(manualOnly.none { it.suggestedByLocation })
+
+        // Moving east matches line 29 and floats it to the top while keeping 15 and 567 selectable.
+        val movingEast = listOf(fix(4, 0), fix(25, 3000), fix(55, 6000))
+        val suggested = M.suggestLines(patterns, all, movingEast)
+        assertEquals(listOf(line29, line15, line567), suggested.map { it.line })
+        assertTrue(suggested.first().suggestedByLocation)
+        assertFalse(suggested[1].suggestedByLocation)
+        assertFalse(suggested[2].suggestedByLocation)
+    }
 }

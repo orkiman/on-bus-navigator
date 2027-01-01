@@ -159,4 +159,35 @@ class ProviderTimingQualificationTest {
         assertEquals(READY_FOR_OFFBOARD_REPLAY,result.outcome)
         assertFalse(result.mayGuideRider)
     }
+
+    @Test fun pragmaticMotModeAcceptsArrivalOnlyOnwardAndRecordedClockWithExplicitCaveats() {
+        val arrivalOnly = review.copy(roles = setOf(roleA))
+        val motInbound = a.copy(issueClock = Q.IssueClock.VEHICLE_RECORDED_AT, forecastIssuedAt = recorded)
+        val motOnward = d.copy(role = roleA, issueClock = Q.IssueClock.VEHICLE_RECORDED_AT, forecastIssuedAt = recorded)
+        val result = Q.inspect(
+            aLeg, dLeg, reg, listOf(arrivalOnly), bindings, listOf(motInbound, motOnward), now,
+            mode = Q.Mode.MOT_ISRAEL_PRAGMATIC,
+        )
+        assertEquals(Q.Outcome.USABLE_WITH_CAVEATS, result.outcome)
+        assertTrue(result.mayGuideRider)
+        assertTrue(Q.Caveat.DEPARTURE_ESTIMATED_FROM_ARRIVAL in result.caveats)
+        assertTrue(Q.Caveat.USING_VEHICLE_RECORDED_CLOCK in result.caveats)
+
+        // Cancelled, stale, and timetable-only inputs stay rejected even in pragmatic mode.
+        val cancelled = Q.inspect(
+            aLeg, dLeg, reg, listOf(arrivalOnly), bindings,
+            listOf(motInbound, motOnward.copy(cancelledOrSuppressed = true)), now,
+            mode = Q.Mode.MOT_ISRAEL_PRAGMATIC,
+        )
+        assertEquals(HELD, cancelled.outcome)
+        assertEquals(EVENT_CANCELLED_OR_SUPPRESSED, cancelled.departure.status)
+
+        val stale = Q.inspect(
+            aLeg, dLeg, reg, listOf(arrivalOnly), bindings,
+            listOf(motInbound, motOnward.copy(forecastIssuedAt = now.minusSeconds(120))), now,
+            mode = Q.Mode.MOT_ISRAEL_PRAGMATIC,
+        )
+        assertEquals(HELD, stale.outcome)
+        assertEquals(STALE_OR_FUTURE, stale.departure.status)
+    }
 }

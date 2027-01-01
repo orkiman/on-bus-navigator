@@ -125,20 +125,24 @@ class IntegratedPreflightActivity : Activity() {
     }
 
     private fun planned(plan: Flow.Plan) = panel("לוח זמנים מתוכנן בלבד",
-        "דוגמה לתאריך ${plan.day} · לא תחזית\n" +
+        "דוגמה היסטורית לתאריך ${plan.day} · לא לו״ז חי\n" +
         "קו ${plan.inbound.line} · ${plan.inbound.origin.name}: ${time(plan.inbound.origin.departure)}\n" +
         "${plan.inbound.end.name} (${plan.inbound.end.code})\n" +
         "הגעת קו ${plan.inbound.line} לפי הלו״ז: ${time(plan.inbound.end.arrival)}\nיציאת קו ${plan.onward.line} לפי הלו״ז: ${time(plan.onward.origin.departure)}\n" +
         "${plan.onward.end.name} (${plan.onward.end.code}): ${time(plan.onward.end.arrival)}")
 
-    private fun time(s: Long) = String.format(Locale.ROOT,"%02d:%02d",(s/3600)%24,(s/60)%60) + if(s>=86400) " (+1)" else ""
+    private fun time(s: Long): String {
+        val days = s / 86400
+        return String.format(Locale.ROOT, "%02d:%02d", (s / 3600) % 24, (s / 60) % 60) +
+            if (days > 0) " (+$days)" else ""
+    }
 
     private fun destinationForm(body: LinearLayout, current: Flow) {
         body.add(label("2. הזנת יעד",22f,true),18)
         body.add(label("יש יעד אחד בגרסת הבדיקה. נסו להקליד ׳השונית׳.",16f,false,muted),4)
         val results = column()
         val field = EditText(this).apply {
-            id = 0x20081; isSingleLine = true; textSize = 18f
+            id = DESTINATION_INPUT_ID; isSingleLine = true; textSize = 18f
             hint = "שם יעד בעברית"; textDirection = View.TEXT_DIRECTION_RTL
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START; gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setHorizontallyScrolling(false)
@@ -151,7 +155,8 @@ class IntegratedPreflightActivity : Activity() {
             if(matches.isEmpty()) {
                 results.add(label(if(query.trim().length < 2) "הקלידו לפחות שתי אותיות" else "היעד לא זמין בגרסת הבדיקה. לא מוצגת תחנת ירידה.",16f,false,muted))
             } else for(point in matches) results.add(action(point.label) {
-                (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(field.windowToken,0)
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                    ?.hideSoftInputFromWindow(field.windowToken,0)
                 destination = point.id; input = Flow.Input.NO_FORECASTS; atStop = false; draw()
             })
         }
@@ -180,4 +185,8 @@ class IntegratedPreflightActivity : Activity() {
         setPadding(dp(10),dp(7),dp(10),dp(7)); setOnClickListener { click() }
     }
     private fun LinearLayout.add(view: View, top: Int = 0) = addView(view,LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(top) })
+
+    private companion object {
+        const val DESTINATION_INPUT_ID = 0x20081
+    }
 }
