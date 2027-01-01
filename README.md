@@ -1,15 +1,34 @@
-# On Bus Navigator
+# On-Bus Navigator
 
-Android/Kotlin foundation for starting navigation while already riding a bus in Israel. The first product check is whether a rider can confirm their line and quickly get a trustworthy answer to "stay on or get off?" Starting from a bus stop is out of scope.
+Android app that gives a bus passenger live, Waze-like navigation **during** the ride:
+where to get off, whether the connection to the next bus is still feasible, and how the
+route updates as conditions change.
 
-**Stage 1 only.** This is a source scaffold, not a usable navigation app. It includes an Android module with no launcher screen, testable Kotlin contracts, distance and bearing helpers, and a synthetic replay near the Sharon area. Replay timestamps and line IDs are invented; there are no live feeds, routing calls, API keys, location capture, accounts, or deployments.
+## Goal
 
-## Build locally
+The end goal is to run on the Israel Ministry of Transport's official real-time feed
+(**SIRI-SM**), which requires an approved static IP and a `RequestorRef` code; queries
+must come from a small dedicated proxy server at that IP. Static GTFS / Open Bus data
+are interim prototype sources only, behind one swappable provider contract, so the
+official feed can replace them without changing app logic.
 
-Requirements: JDK 17, Android SDK Platform 35, Android Build Tools 35.0.0 and Android SDK Platform-Tools. Point `ANDROID_HOME` or `local.properties` at the SDK, or open the project in Android Studio. The Gradle Wrapper downloads its pinned distribution on first use. Gradle also downloads the pinned plugins and test dependencies.
+## Current state
 
-```sh
-bash ./gradlew :core:test :app:assembleDebug
-```
+- Simulation/replay only. No live real-time data connection yet.
+- A Kfar Saba line 15 → 29 transfer passes in simulation.
+- Offline SIRI-SM parsing is implemented and tested on fixtures (see `SIRI_SM_OFFLINE.md`);
+  it does not yet feed timing decisions.
+- Waiting on: a free static-IP server (Oracle Always Free signup is stuck; AWS free
+  credits are the interim plan), then the Ministry SIRI-SM access form.
 
-On Windows, use `gradlew.bat`. The Android build output is a scaffold APK, not a launchable app. See [SPEC.md](SPEC.md) for the rider flow and [the routing note](docs/routing.md) for the first real integration experiment. Review this stage before further work.
+## Layout
+
+- `core/` — pure Kotlin logic and JVM tests (`./gradlew :core:test`, JDK 17).
+- `app/` — Android app (Hebrew UI).
+- `docs/` — provider timing qualification notes.
+- `SIRI_SM_OFFLINE.md`, `ORIGINAL-INTEGRATED-PREFLIGHT.md` — design/evidence notes.
+
+## Working on this project (humans and AI agents)
+
+Several AI agents work on this repo in parallel (Muse, Google Antigravity, and others).
+Read `AGENTS.md` first, and keep `STATUS.md` updated with every change.
